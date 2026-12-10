@@ -338,14 +338,21 @@ const gcol=collection(fs,"gallery");
 window.fbGal=async id=>{const r=await getDocs(query(gcol,where("pid","==",id)));return r.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.n-b.n)};
 window.fbGalDel=async pid=>{for(const g of await fbGal(pid))await deleteDoc(doc(fs,"gallery",g.id))};
 window.fbGalPut=async(pid,datas,replace)=>{if(replace)await fbGalDel(pid);const t=Date.now();for(let i=0;i<datas.length;i++)await setDoc(doc(fs,"gallery",pid+"_"+(t+i).toString(36)),{pid,n:t+i,data:datas[i]})};
-const ft=document.querySelector("footer"),msg=t=>{const s=document.createElement("span");s.textContent=t;ft.append(s)};
+const ft=document.querySelector("footer"),$q=x=>document.querySelector(x);
+let adm=false,pend="";
+const adl=$q("#adl");adl.hidden=false;adl.textContent="Admin";
+adl.onclick=e=>{e.preventDefault();adm?openAdmin():showLogin()};
 const lo=document.createElement("a");lo.href="#";lo.textContent="Sair";lo.hidden=true;lo.onclick=e=>{e.preventDefault();signOut(auth);closeAdmin()};ft.append(lo);
-const login=async()=>{if(auth.currentUser)return;try{await signInWithPopup(auth,new GoogleAuthProvider())}catch(e){msg("Não foi possível entrar: "+(e.code||e.message))}};
+function showLogin(){const o=$q("#ad");o.innerHTML='<div class="adm" style="text-align:center;padding-top:12vh"><span class="lab">Área restrita</span><h2>Painel KREO®</h2><p style="color:#bbb;margin:0 0 26px">Entre com a conta Google autorizada.</p><button class="btn p" id="lg">Entrar com Google</button><p class="st2" id="lm" role="status"></p></div>';
+ $q("#lm").textContent=pend;o.classList.add("on");$q("#xa").style.display="block";document.body.style.overflow="hidden";$q("#lg").onclick=login}
+async function login(){pend="";const m=$q("#lm");if(m)m.textContent="Abrindo login…";
+ try{await signInWithPopup(auth,new GoogleAuthProvider())}catch(err){pend="Não foi possível entrar: "+(err.code||err.message);const m2=$q("#lm");if(m2)m2.textContent=pend}}
 onAuthStateChanged(auth,u=>{
- if(u&&u.email===ADMIN_EMAIL&&u.emailVerified){fbAdmin(true);lo.hidden=false;openAdmin()}
- else{fbAdmin(false);lo.hidden=true;closeAdmin();if(u){signOut(auth);msg("Esta conta não tem acesso.")}}});
-if(location.hash==="#admin")login();
-addEventListener("hashchange",()=>{if(location.hash==="#admin")login()});
+ if(u&&u.email===ADMIN_EMAIL&&u.emailVerified){adm=true;pend="";lo.hidden=false;openAdmin()}
+ else{adm=false;lo.hidden=true;
+  if(u){pend="Esta conta ("+u.email+") não tem acesso.";signOut(auth);showLogin()}
+  else if(location.hash==="#admin")showLogin()}});
+addEventListener("hashchange",()=>{if(location.hash==="#admin")adm?openAdmin():showLogin()});
 </script>
 </body>
 </html>
