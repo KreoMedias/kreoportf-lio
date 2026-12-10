@@ -249,11 +249,13 @@ const s=[`<rect width="400" height="300" fill="#000"/><circle cx="270" cy="120" 
 `<rect width="400" height="300" fill="#FEFEFD"/><circle cx="150" cy="170" r="120" fill="#000"/><rect x="190" y="60" width="180" height="40" fill="#FA0290"/><rect x="190" y="110" width="110" height="14" fill="#000"/>`,
 `<rect width="400" height="300" fill="#000"/>${[130,100,70,40,15].map((r,i)=>`<circle cx="200" cy="150" r="${r}" fill="${i%2?"#000":"#FA0290"}"/>`).join("")}`][v];
 return `<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Arte do projeto ${esc(p.title)}">${s}</svg>`}
-const cover=p=>okUrl(p.cover)?`<img src="${esc(p.cover)}" alt="Capa do projeto ${esc(p.title)}" loading="lazy" decoding="async">`:art(p);
+const okImg=u=>typeof u==="string"&&(u.startsWith("data:image/")||okUrl(u));
+const cover=p=>okImg(p.cover)?`<img src="${esc(p.cover)}" alt="Capa do projeto ${esc(p.title)}" loading="lazy" decoding="async">`:art(p);
 const list=()=>[...(live.length?live:DEMO)].sort((a,b)=>(a.order??99)-(b.order??99)||String(b.year).localeCompare(String(a.year)));
 function renderGrid(){const l=list();$("#gr").innerHTML=!l.length?'<div class="empty">Novos trabalhos em breve.</div>':l.map(p=>`<a class="card r${p.featured?" f":""}" href="#projeto-${esc(p.id)}"><div class="im">${cover(p)}</div><div class="m"><span>${esc(p.cat)}</span><span>${esc(p.year)}</span></div><h3>${esc(p.title)}</h3>${p.demo?"<em>Projeto conceito</em>":""}</a>`).join("");observe()}
 function openDetail(id){const p=list().find(x=>x.id===id);if(!p){location.hash="#portfolio";return}
-$("#dt").innerHTML=`<div class="dt"><span class="lab">${esc(p.cat)} — ${esc(p.year)}</span><h2>${esc(p.title)}</h2><div class="cv">${cover(p)}</div><div class="dg"><dl><div><dt>Categoria</dt><dd>${esc(p.cat)}</dd></div><div><dt>Ano</dt><dd>${esc(p.year)}</dd></div>${p.demo?"<div><dt>Nota</dt><dd>Projeto conceito demonstrativo</dd></div>":""}${okUrl(p.link)?`<div><a class="btn p" href="${esc(p.link)}" target="_blank" rel="noopener">Ver projeto ↗</a></div>`:""}</dl><p>${esc(p.desc)}</p></div>${(p.gallery||[]).filter(okUrl).length?`<div class="gal">${p.gallery.filter(okUrl).map(u=>`<img src="${esc(u)}" alt="Imagem da galeria de ${esc(p.title)}" loading="lazy">`).join("")}</div>`:""}<p style="margin-top:50px"><a class="btn" data-wa href="${waURL}" target="_blank" rel="noopener">Quero algo assim →</a></p></div>`;
+$("#dt").innerHTML=`<div class="dt"><span class="lab">${esc(p.cat)} — ${esc(p.year)}</span><h2>${esc(p.title)}</h2><div class="cv">${cover(p)}</div><div class="dg"><dl><div><dt>Categoria</dt><dd>${esc(p.cat)}</dd></div><div><dt>Ano</dt><dd>${esc(p.year)}</dd></div>${p.demo?"<div><dt>Nota</dt><dd>Projeto conceito demonstrativo</dd></div>":""}${okUrl(p.link)?`<div><a class="btn p" href="${esc(p.link)}" target="_blank" rel="noopener">Ver projeto ↗</a></div>`:""}</dl><p>${esc(p.desc)}</p></div><div class="gal" id="gl"></div><p style="margin-top:50px"><a class="btn" data-wa href="${waURL}" target="_blank" rel="noopener">Quero algo assim →</a></p></div>`;
+window.fbGal&&fbGal(p.id).then(g=>{const e=$("#gl");if(e)e.innerHTML=g.filter(x=>okImg(x.data)).map(x=>`<img src="${esc(x.data)}" alt="Imagem da galeria de ${esc(p.title)}" loading="lazy">`).join("")}).catch(()=>{});
 $("#dt").classList.add("on");$("#dt").scrollTop=0;$("#xd").style.display="block";document.body.style.overflow="hidden"}
 function closeDetail(){$("#dt").classList.remove("on");$("#xd").style.display="none";if(!$("#ad").classList.contains("on"))document.body.style.overflow=""}
 function route(){const h=location.hash;if(h.startsWith("#projeto-"))openDetail(h.slice(9));else closeDetail()}
@@ -296,6 +298,7 @@ $("#ad").innerHTML=`<div class="adm"><span class="lab">Painel administrativo</sp
 <label class="fw">Link externo (https://…)<input name="link" type="url" value="${esc(p.link)}"></label>
 <label>Imagem de capa<input name="cover" type="file" accept="image/*"></label>
 <label>Galeria (várias imagens)<input name="gallery" type="file" accept="image/*" multiple></label>
+<label class="ck fw"><input type="checkbox" name="repl"> Substituir a galeria atual pelas novas imagens</label>
 <label class="ck fw"><input type="checkbox" name="featured"${p.featured?" checked":""}> Destacar projeto (card maior)</label>
 <div class="fw"><button class="btn p" type="submit">${editing?"Salvar alterações":"Publicar projeto"}</button>${editing?'<button class="btn" type="button" id="cn" style="margin-left:10px">Cancelar</button>':""}<p class="st2" id="sm" role="status"></p></div></form>
 <div class="al"><h3 style="font-size:1.6rem;margin:30px 0 6px">Projetos publicados (${live.length})</h3>${live.length?"":"<p style='color:#999'>Nenhum projeto ainda. O site público mostra os projetos conceito enquanto esta lista estiver vazia.</p>"}
@@ -303,16 +306,19 @@ ${[...live].sort((a,b)=>(a.order??99)-(b.order??99)).map(x=>`<div class="ai"><di
 if($("#cn"))$("#cn").onclick=()=>{editing=null;adminView()};
 $$("[data-e]").forEach(b=>b.onclick=()=>{editing=b.dataset.e;adminView();$("#ad").scrollTop=0});
 $$("[data-d]").forEach(b=>b.onclick=async()=>{if(b.dataset.s!=="1"){b.dataset.s="1";b.textContent="Confirmar?";setTimeout(()=>{b.dataset.s="";b.textContent="Excluir"},3500);return}
-try{await db.collection("projects").doc(b.dataset.d).delete()}catch(e){$("#sm").textContent="Erro ao excluir: "+(e.message||e.code)}});
+try{await fbGalDel(b.dataset.d);await db.collection("projects").doc(b.dataset.d).delete()}catch(e){$("#sm").textContent="Erro ao excluir: "+(e.message||e.code)}});
 $("#pf").onsubmit=save}
-async function up(f){if(!assets)throw new Error("Upload indisponível nesta conta.");return (await assets.upload(f)).url}
+async function up(f,max=1600,q=.82,limit=700000){const im=await createImageBitmap(f);let sc=Math.min(1,max/Math.max(im.width,im.height)),qq=q,out;
+for(let i=0;i<8;i++){const c=document.createElement("canvas");c.width=Math.max(1,Math.round(im.width*sc));c.height=Math.max(1,Math.round(im.height*sc));c.getContext("2d").drawImage(im,0,0,c.width,c.height);out=c.toDataURL("image/webp",qq);if(!out.startsWith("data:image/webp"))out=c.toDataURL("image/jpeg",qq);if(out.length<limit)return out;qq=Math.max(.5,qq-.1);sc*=.85}
+throw new Error("Imagem pesada demais, use uma menor.")}
 async function save(e){e.preventDefault();const f=e.target,sm=$("#sm"),btn=f.querySelector("button[type=submit]");btn.disabled=true;sm.textContent="Salvando…";
 try{const old=editing?live.find(x=>x.id===editing):null,id=editing||("p"+Date.now().toString(36));
 let cv=old?.cover||"",gl=old?.gallery||[];
-const cf=f.cover.files[0];if(cf){sm.textContent="Enviando capa…";cv=await up(cf)}
-if(f.gallery.files.length){sm.textContent="Enviando galeria…";gl=[...gl];for(const g of f.gallery.files)gl.push(await up(g))}
+const cf=f.cover.files[0];if(cf){sm.textContent="Enviando capa…";cv=await up(cf,1200,.78,180000)}
+const gd=[];if(f.gallery.files.length){sm.textContent="Otimizando galeria…";for(const g of f.gallery.files)gd.push(await up(g))}
 const link=f.link.value.trim();if(link&&!link.startsWith("https://"))throw new Error("O link externo deve começar com https://");
 await db.collection("projects").doc(id).set({title:f.title.value.trim(),cat:f.cat.value,year:f.year.value.trim(),order:Number(f.order.value)||0,desc:f.desc.value.trim(),link,cover:cv,gallery:gl,featured:f.featured.checked,art:old?.art??live.length%4});
+if(gd.length){sm.textContent="Salvando galeria…";await fbGalPut(id,gd,f.repl.checked)}
 editing=null;adminView();$("#sm").textContent="Projeto salvo ✓"}
 catch(err){sm.textContent="Erro: "+(err.message||err.code||"tente novamente");btn.disabled=false}}
 init();
@@ -320,15 +326,18 @@ init();
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,onAuthStateChanged,signInWithPopup,GoogleAuthProvider,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {getFirestore,collection,doc,setDoc,deleteDoc,onSnapshot} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import {getStorage,ref,uploadBytes,getDownloadURL} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
+import {getFirestore,collection,doc,setDoc,deleteDoc,onSnapshot,getDocs,query,where} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 /* ===== COLE AQUI a config do seu app web (Firebase Console > Configurações do projeto > Seus apps) ===== */
-const FIREBASE_CONFIG={apiKey:"COLE_AQUI",authDomain:"COLE_AQUI",projectId:"COLE_AQUI",storageBucket:"COLE_AQUI",messagingSenderId:"COLE_AQUI",appId:"COLE_AQUI"};
+const FIREBASE_CONFIG={apiKey:"AIzaSyA_MWUDbVO6ECDjj5YslgCxF95EOFWomaY",authDomain:"kreo-ac472.firebaseapp.com",projectId:"kreo-ac472",storageBucket:"kreo-ac472.firebasestorage.app",messagingSenderId:"534415213316",appId:"1:534415213316:web:2d2c04ead3129635864651"};
 const ADMIN_EMAIL="akarimedias@gmail.com";
-const app=initializeApp(FIREBASE_CONFIG),auth=getAuth(app),fs=getFirestore(app),st=getStorage(app),col=collection(fs,"projects");
+const app=initializeApp(FIREBASE_CONFIG),auth=getAuth(app),fs=getFirestore(app),col=collection(fs,"projects");
 fbSet({collection:()=>({onSnapshot:(ok,err)=>onSnapshot(col,ok,err),doc:id=>({set:d=>setDoc(doc(fs,"projects",id),d),delete:()=>deleteDoc(doc(fs,"projects",id))})})},
-{upload:async f=>{const r=ref(st,"projects/"+Date.now()+"-"+f.name.replace(/[^\w.-]/g,"_"));await uploadBytes(r,f);return {url:await getDownloadURL(r)}}});
+{});
 fbLoad();
+const gcol=collection(fs,"gallery");
+window.fbGal=async id=>{const r=await getDocs(query(gcol,where("pid","==",id)));return r.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.n-b.n)};
+window.fbGalDel=async pid=>{for(const g of await fbGal(pid))await deleteDoc(doc(fs,"gallery",g.id))};
+window.fbGalPut=async(pid,datas,replace)=>{if(replace)await fbGalDel(pid);const t=Date.now();for(let i=0;i<datas.length;i++)await setDoc(doc(fs,"gallery",pid+"_"+(t+i).toString(36)),{pid,n:t+i,data:datas[i]})};
 const ft=document.querySelector("footer"),msg=t=>{const s=document.createElement("span");s.textContent=t;ft.append(s)};
 const lo=document.createElement("a");lo.href="#";lo.textContent="Sair";lo.hidden=true;lo.onclick=e=>{e.preventDefault();signOut(auth);closeAdmin()};ft.append(lo);
 const login=async()=>{if(auth.currentUser)return;try{await signInWithPopup(auth,new GoogleAuthProvider())}catch(e){msg("Não foi possível entrar: "+(e.code||e.message))}};
